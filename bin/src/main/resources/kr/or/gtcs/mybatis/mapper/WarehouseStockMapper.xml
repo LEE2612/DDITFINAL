@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.or.gtcs.warehousestock.mapper.WarehouseStockMapper">
+
+<resultMap id="warehouseStockMap" type="kr.or.gtcs.dto.WarehouseStockDTO">
+    <id property="stockId" column="stock_id"/>
+    <association property="importMaster" javaType="kr.or.gtcs.dto.ImportMasterDTO" autoMapping="true">
+        <id property="importNumber" column="import_number"/>
+    </association>
+
+    <association property="exportMaster" javaType="kr.or.gtcs.dto.ExportMasterDTO" autoMapping="true">
+        <id property="exportNumber" column="export_number"/>
+    </association>
+    
+    <collection property="fileList" ofType="kr.or.gtcs.dto.AttachentsDTO">
+        <id property="fileId" column="FILE_ID" />
+        <result property="refId" column="REF_ID" />
+        <result property="refType" column="REF_TYPE" />
+        <result property="fileName" column="FILE_NAME" />
+        <result property="filePath" column="FILE_PATH" />
+        <result property="saveName" column="SAVE_NAME" />
+        <result property="fileType" column="FILE_TYPE" />
+        <result property="uploadDate" column="UPLOAD_DATE" />
+    </collection>
+</resultMap>
+
+<insert id="insertWarehouseStock" parameterType="kr.or.gtcs.dto.WarehouseStockDTO">
+    <selectKey keyProperty="stockId,contNo" resultType="kr.or.gtcs.dto.WarehouseStockDTO" order="BEFORE">
+        SELECT 
+              STOCK_ID_SEQ.NEXTVAL AS stockId
+            , 'C' || TO_CHAR(SYSDATE, 'YYYYMMDD') || '-' || STOCK_ID_SEQ.NEXTVAL AS contNo
+        FROM DUAL
+    </selectKey>
+
+    INSERT INTO warehouse_stock (
+          stock_id
+        , unique_no
+        , item_name
+        , qty
+        , gross_weight
+        , warehouse_id
+        , position_area
+        , mem_id
+        , rep_name
+        , cont_no
+    ) VALUES (
+          #{stockId}
+        , #{uniqueNo}
+        , #{itemName}
+        , #{qty}
+        , #{grossWeight}
+        , #{warehouseId}
+        , #{positionArea}
+        , #{memId}
+        , #{repName}
+        , #{contNo}
+    )
+</insert>
+
+<select id="selectLocateWarehouseStock" resultType="kr.or.gtcs.dto.WarehouseStockDTO">
+	SELECT
+		  stock_id
+		, unique_no
+		, item_name
+		, qty
+		, gross_weight
+		, warehouse_id
+		, del_yn
+		, cont_no
+		, position_area
+		, decl_no
+		, mem_id
+		, out_date
+	FROM
+	    warehouse_stock
+	WHERE
+	    cont_no = #{contNo} and position_area = #{positionArea}
+</select>
+
+
+<select id="selectDetailWarehouseStock" parameterType="kr.or.gtcs.dto.WarehouseStockDTO" resultMap="warehouseStockMap">
+
+	SELECT
+        a.*
+        , i.*
+        , e.*
+        , c.*
+    FROM
+        warehouse_stock a
+    LEFT OUTER JOIN IMPORT_MASTER i 
+        ON a.decl_no = i.import_number AND SUBSTR(a.decl_no, 1, 3) = 'IMP'
+    LEFT OUTER JOIN EXPORT_MASTER e 
+        ON a.decl_no = e.export_number AND SUBSTR(a.decl_no, 1, 3) = 'EXP'
+    LEFT OUTER JOIN ATTACHMENTS C ON (A.decl_no = c.ref_id)
+    WHERE
+        a.stock_id = #{stockId}
+</select>
+
+<select id="selectListWarehouseStock" resultMap="warehouseStockMap">
+	SELECT
+        a.*
+        , i.*
+        , e.*
+    FROM
+        warehouse_stock a
+    LEFT OUTER JOIN IMPORT_MASTER i 
+        ON a.decl_no = i.import_number AND SUBSTR(a.decl_no, 1, 3) = 'IMP'
+    LEFT OUTER JOIN EXPORT_MASTER e 
+        ON a.decl_no = e.export_number AND SUBSTR(a.decl_no, 1, 3) = 'EXP'
+</select>
+
+<update id="updateLocateWarehouseStock" parameterType="kr.or.gtcs.dto.WarehouseStockDTO">
+	UPDATE warehouse_stock
+	SET 
+		  warehouse_id = #{warehouseId}
+		, position_area = #{positionArea}
+	WHERE stock_id = #{stockId}
+</update>
+
+<update id="updateOutboundWarehouseStock" parameterType="kr.or.gtcs.dto.WarehouseStockDTO">
+	UPDATE warehouse_stock
+	SET 
+		  del_yn = #{delYn}
+		, out_date = SYSDATE
+	WHERE stock_id = #{stockId}
+</update>
+
+</mapper>
